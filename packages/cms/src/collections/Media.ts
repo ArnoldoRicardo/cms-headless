@@ -1,7 +1,14 @@
 import type { CollectionConfig } from 'payload'
+import { publicRead, authenticated, adminOrAbove } from '../access'
 
 export const Media: CollectionConfig = {
   slug: 'media',
+  access: {
+    read: publicRead,
+    create: authenticated,
+    update: authenticated,
+    delete: adminOrAbove,
+  },
   upload: {
     staticDir: 'public/media',
     imageSizes: [
@@ -26,6 +33,9 @@ export const Media: CollectionConfig = {
     ],
     adminThumbnail: 'thumbnail',
     mimeTypes: ['image/*'],
+  },
+  admin: {
+    useAsTitle: 'alt',
   },
   fields: [
     {

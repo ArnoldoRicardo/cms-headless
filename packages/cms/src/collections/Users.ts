@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { superAdminOnly, adminOrAbove } from '../access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -6,6 +7,13 @@ export const Users: CollectionConfig = {
   admin: {
     defaultColumns: ['name', 'email', 'role'],
     useAsTitle: 'name',
+  },
+  access: {
+    read: adminOrAbove,
+    create: superAdminOnly,
+    update: adminOrAbove,
+    delete: superAdminOnly,
+    admin: ({ req: { user } }) => Boolean(user),
   },
   fields: [
     {
@@ -34,17 +42,11 @@ export const Users: CollectionConfig = {
   hooks: {
     beforeChange: [
       ({ req: { user }, data }) => {
-        if (user?.role !== 'superadmin' && data.role === 'superadmin') {
+        if (user && user.role !== 'superadmin' && data.role === 'superadmin') {
           throw new Error('Only superadmin can create superadmin users')
         }
         return data
       },
     ],
-  },
-  access: {
-    admin: ({ req: { user } }) => {
-      if (user?.role === 'superadmin') return true
-      return false
-    },
   },
 }

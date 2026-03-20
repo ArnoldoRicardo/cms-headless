@@ -1,6 +1,21 @@
 services:
+  cms:
+    build:
+      context: .
+      dockerfile: packages/cms/Dockerfile
+    ports:
+      - "3000:3000"
+    env_file:
+      - ./packages/cms/.env
+    environment:
+      - DATABASE_URI=postgresql://cms:cms_dev@postgres:5432/cms
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: cms-postgres
     ports:
       - "5432:5432"
@@ -15,6 +30,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    restart: unless-stopped
 
 volumes:
   pgdata:

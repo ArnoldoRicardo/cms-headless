@@ -96,13 +96,11 @@ Payload CMS arranca en `http://localhost:3000/admin` conectado a PostgreSQL loca
         multiTenantPlugin({
           tenantCollection: 'tenants',
           collections: [
-            'proyectos',
-            'productos',
-            'registros',
-            'pages',
-            'convocatorias',
-            'nodos',
             'media',
+            'proyectos',
+            'nodos',
+            'convocatorias',
+            'pages',
           ],
         }),
       ],
@@ -440,79 +438,7 @@ Despues de ejecutar `pnpm --filter cms seed`, el panel admin muestra: 1 tenant, 
 
 ---
 
-## Fase 5: Colecciones de formularios y pagos
-
-**Objetivo:** Implementar el sistema de inscripciones/compras con pasarela de pago, permitiendo a los clientes crear cursos, eventos y productos con formularios dinamicos.
-
-### Tareas
-
-- [ ] **Coleccion Productos (Cursos/Eventos/Productos)**
-  - Campos:
-    | Campo | Tipo | Notas |
-    |:---|:---|:---|
-    | `title` | `text` | Nombre del curso/evento/producto |
-    | `slug` | `text` | Auto-generado |
-    | `type` | `select` | `curso`, `evento`, `producto` |
-    | `description` | `richText` | Descripcion publica |
-    | `price` | `number` | Precio en centavos (50000 = $500.00 MXN) |
-    | `currency` | `select` | `MXN`, `USD` |
-    | `maxCapacity` | `number` | Limite de lugares (opcional) |
-    | `registrationDeadline` | `date` | Fecha limite (opcional) |
-    | `status` | `select` | `abierto`, `cerrado`, `agotado` |
-    | `formFields` | `array` | Campos dinamicos del formulario de inscripcion |
-    | `confirmationEmail` | `richText` | Template de email de confirmacion |
-    | `image` | `upload` | Imagen principal |
-  - El array `formFields` permite al admin definir el formulario de inscripcion: nombre, email, telefono, campos personalizados, etc.
-  - Implementar validacion: cuando `registros` alcanza `maxCapacity`, el status cambia a `agotado` automaticamente
-
-- [ ] **Coleccion Registros (Inscripciones/Compras)**
-  - Campos:
-    | Campo | Tipo | Notas |
-    |:---|:---|:---|
-    | `product` | `relationship` | Relacion con Productos |
-    | `formData` | `json` | Datos del formulario (dinamico, estructura depende del producto) |
-    | `email` | `email` | Email del comprador |
-    | `paymentStatus` | `select` | `pendiente`, `pagado`, `fallido`, `cancelado`, `reembolsado` |
-    | `paymentId` | `text` | ID de transaccion en pasarela |
-    | `paymentMethod` | `text` | `tarjeta`, `oxxo`, `spei` |
-    | `amount` | `number` | Monto cobrado en centavos |
-    | `paidAt` | `date` | Fecha/hora del pago |
-  - Los registros NO deben ser editables por el admin (solo lectura), excepto para superadmin
-  - Access control: admin puede ver registros de su tenant, editor no tiene acceso a registros
-
-- [ ] **Integrar pasarela de pagos**
-  - Opcion principal: `@payloadcms/plugin-stripe` para Stripe
-  - Stripe soporta metodos de pago mexicanos: tarjeta, OXXO, SPEI
-  - Flujo de pago:
-    1. Frontend envia datos del formulario a `POST /api/registros`
-    2. Custom endpoint crea el registro con status `pendiente`
-    3. Se crea un Stripe Payment Intent o Checkout Session
-    4. El usuario completa el pago en Stripe
-    5. Webhook de Stripe notifica al CMS → se actualiza `paymentStatus` a `pagado`
-    6. Se envia email de confirmacion al comprador
-
-- [ ] **Crear custom endpoint para inscripcion**
-  - `POST /api/registros/inscribir`
-  - Recibe: `productId`, `formData`, `email`
-  - Valida: producto existe, no esta agotado, deadline no paso, formData es valido
-  - Crea registro y retorna URL de pago de Stripe
-  - Este endpoint es publico (no requiere auth de Payload) pero debe tener rate limiting
-
-- [ ] **Configurar webhook de Stripe**
-  - Endpoint: `POST /api/stripe/webhook`
-  - Valida la firma del webhook con el secret de Stripe
-  - Eventos a manejar:
-    - `payment_intent.succeeded` → actualizar registro a `pagado`, enviar email
-    - `payment_intent.payment_failed` → actualizar registro a `fallido`
-  - Hook `afterChange` en Registros: cuando `paymentStatus` cambia a `pagado`, enviar email de confirmacion
-
-### Criterio de completitud
-
-Un visitante del sitio puede: ver un producto/curso, llenar el formulario de inscripcion, pagar con tarjeta/OXXO/SPEI, y recibir un email de confirmacion. El admin del tenant puede ver todos los registros y sus estados de pago.
-
----
-
-## Fase 6: Integracion con frontend Astro
+## Fase 5: Integracion con frontend Astro
 
 **Objetivo:** Conectar el frontend Astro del sitio de Raiz Sur con el CMS, consumiendo contenido via API REST en build time.
 
@@ -594,7 +520,8 @@ Estas funcionalidades estan documentadas pero no se implementan en la primera ve
 | Funcionalidad | Referencia | Cuando implementar |
 |:---|:---|:---|
 | **i18n / multi-idioma** | [`05-i18n.md`](./05-i18n.md) | Cuando un cliente necesite su sitio en mas de un idioma. Payload lo soporta nativamente, solo hay que activar la config |
-| **Preview mode avanzado en Astro** | [`02-cms-payload.md`](./02-cms-payload.md) | Se puede hacer un preview basico en Fase 6 y mejorar despues |
+| **Formularios y pagos (Stripe)** | Proyecto separado | Sistema de inscripciones/compras con pasarela de pago. Se implementara como proyecto independiente |
+| **Preview mode avanzado en Astro** | [`02-cms-payload.md`](./02-cms-payload.md) | Se puede hacer un preview basico en Fase 5 y mejorar despues |
 | **Granularidad de roles** | [`02-cms-payload.md`](./02-cms-payload.md) | Si algun cliente necesita mas permisos granulares que superadmin/admin/editor |
 | **Rate limiting de API** | [`02-cms-payload.md`](./02-cms-payload.md) | Cuando la API este expuesta publicamente y se necesite proteger |
 | **Backup automatico de PostgreSQL** | [`02-cms-payload.md`](./02-cms-payload.md) | Antes de ir a produccion — definir frecuencia y retencion |
@@ -610,8 +537,7 @@ Fase 1: Sistema          ░░░░░░░░████████░░�
 Fase 2: Contenido        ░░░░░░░░░░░░░░░░████████░░░░░░  Colecciones del CMS
 Fase 3: Webhooks         ░░░░░░░░░░░░░░░░░░░░░░░░██░░░░  Rebuild automatico
 Fase 4: Seed             ░░░░░░░░░░░░░░░░████████████░░  (en paralelo con Fase 2-3)
-Fase 5: Pagos            ░░░░░░░░░░░░░░░░░░░░░░░░████░░  Formularios + Stripe
-Fase 6: Frontend         ░░░░░░░░░░░░░░░░░░░░░░░░░░████  Integracion Astro
+Fase 5: Frontend         ░░░░░░░░░░░░░░░░░░░░░░░░░░████  Integracion Astro
 ```
 
 ### Dependencias entre fases
@@ -620,9 +546,8 @@ Fase 6: Frontend         ░░░░░░░░░░░░░░░░░░�
 - Fase 2 depende de Fase 1 (necesita multi-tenant y media configurados)
 - Fase 3 depende de Fase 2 (necesita colecciones para aplicar hooks)
 - Fase 4 depende de Fase 2 (necesita las colecciones definidas para cargar datos)
-- Fase 5 depende de Fase 1 (necesita multi-tenant y auth, pero es independiente de Fase 2-4)
-- Fase 6 depende de Fases 2, 3 y 4 (necesita contenido, webhooks y datos de prueba)
+- Fase 5 depende de Fases 2, 3 y 4 (necesita contenido, webhooks y datos de prueba)
 
 ### Recomendacion de inicio
 
-Comenzar con **Fase 0 + Fase 1** en conjunto. Tener Payload corriendo con multi-tenancy y auth es la base sobre la que se construye todo lo demas. Una vez estable, avanzar a **Fase 2** e ir construyendo el **seed (Fase 4)** en paralelo para probar con datos reales conforme se crean las colecciones.
+Comenzar con **Fase 0 + Fase 1** en conjunto. Tener Payload corriendo con multi-tenancy y auth es la base sobre la que se construye todo lo demas. Una vez estable, avanzar a **Fase 2** e ir construyendo el **seed (Fase 4)** en paralelo para probar con datos reales conforme se crean las colecciones. La **Fase 5** (frontend Astro) cierra el ciclo completo de publicacion.
